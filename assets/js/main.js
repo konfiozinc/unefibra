@@ -571,7 +571,12 @@
   function initCoberturaModal() {
     const modal = $("#modal-cobertura");
     const btnAbrir = $("#btn-cobertura");
-    if (!modal || !btnAbrir) return;
+    /* KZ-UNEFIBRA-FASE1 · Abren el verificador tanto el botón del hero como la
+       píldora del grupo flotante. Es la MISMA lógica: no se duplica nada. */
+    const abridores = $$("#btn-cobertura, .js-abre-cobertura");
+    if (!modal || !abridores.length) return;
+    /* A quién devolver el foco al cerrar: el último que abrió. */
+    let ultimoAbridor = btnAbrir;
 
     const input = $("#cob-sector");
     const lista = $("#cob-lista");
@@ -601,7 +606,7 @@
     function cerrarModal() {
       modal.hidden = true;
       document.body.classList.remove("modal-open");
-      btnAbrir.focus();
+      if (ultimoAbridor && typeof ultimoAbridor.focus === "function") ultimoAbridor.focus();
     }
 
     function verificar() {
@@ -634,7 +639,7 @@
       initWhatsApp(); // reconstruye el href del CTA con el mensaje contextual
     }
 
-    btnAbrir.addEventListener("click", abrirModal);
+    abridores.forEach((b) => b.addEventListener("click", () => { ultimoAbridor = b; abrirModal(); }));
     if (btnCerrar) btnCerrar.addEventListener("click", cerrarModal);
     if (btnVerificar) btnVerificar.addEventListener("click", verificar);
     if (input) {
@@ -1111,6 +1116,124 @@
     alternar();
   }
 
+  /* ============================================================
+     KZ-UNEFIBRA-FASE1 · Reveal por scroll
+     ------------------------------------------------------------
+     Tres salidas de seguridad, en este orden:
+       1. «reducir movimiento» → todo visible de inmediato, sin animación.
+       2. sin IntersectionObserver → todo visible de inmediato.
+       3. sin JavaScript → no se oculta nada (lo resuelve la clase `.js`
+          del <head>: sin ella, el CSS no aplica la opacidad 0).
+     Solo se animan `opacity` y `transform`: no reflowea, así que el reveal no
+     puede introducir CLS. Se aplica a CONTENEDORES de sección (nunca al hero,
+     que contiene el modal fijo, ni a un ancestro de un elemento fixed).
+     ============================================================ */
+  function initRevelado() {
+    const nodos = $$("[data-revelar]");
+    if (!nodos.length) return;
+
+    const sinMovimiento = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sinObservador = !("IntersectionObserver" in window);
+
+    if (sinMovimiento || sinObservador) {
+      nodos.forEach((n) => n.classList.add("revelado"));
+      return;
+    }
+
+    const observador = new IntersectionObserver((entradas) => {
+      entradas.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("revelado");
+        observador.unobserve(e.target);
+      });
+    }, { threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
+
+    const enganchar = () => {
+      $$("[data-revelar]:not(.revelado):not(.listo)").forEach((n) => {
+        n.classList.add("listo");
+        observador.observe(n);
+      });
+    };
+    enganchar();
+
+    /* Los planes, los testimonios y el chat se pintan después: si en el futuro
+       llega markup nuevo con data-revelar, se engancha sin recargar. */
+    if ("MutationObserver" in window) {
+      let pendiente = false;
+      new MutationObserver(() => {
+        if (pendiente) return;
+        pendiente = true;
+        requestAnimationFrame(() => { pendiente = false; enganchar(); });
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  /* ============================================================
+     KZ-UNEFIBRA-FASE1 · Grupo comercial flotante
+     ------------------------------------------------------------
+     Mientras el panel del asesor está abierto, el grupo y «volver arriba» se
+     retiran: el panel mide ~414px de alto y los taparía (medido en Fase 0).
+     Al cerrarse el chat vuelven solos. Se observa la clase que agente.js pone
+     al panel, sin tocar su código ni su lógica.
+     ============================================================ */
+  function initAccionesComerciales() {
+    const grupo = $("#accionesComerciales");
+    if (!grupo) return;
+
+    const aplicar = (abierto) => {
+      document.body.classList.toggle("chat-abierto", Boolean(abierto));
+      grupo.setAttribute("aria-hidden", abierto ? "true" : "false");
+    };
+
+    const vigilarPanel = (panel) => {
+      if (!panel) return;
+      const sincronizar = () => aplicar(panel.classList.contains("uf-agent__chat--open"));
+      sincronizar();
+      new MutationObserver(sincronizar).observe(panel, { attributes: true, attributeFilter: ["class"] });
+    };
+
+    /* El widget del asesor lo inyecta agente.js (otro archivo): se espera a que
+       exista sin bloquear ni sondear en bucle. */
+    const panelAhora = $(".uf-agent__chat");
+    if (panelAhora) vigilarPanel(panelAhora);
+    else if ("MutationObserver" in window) {
+      const espera = new MutationObserver(() => {
+        const panel = $(".uf-agent__chat");
+        if (!panel) return;
+        espera.disconnect();
+        vigilarPanel(panel);
+      });
+      espera.observe(document.body, { childList: true, subtree: true });
+    }
+
+    /* Sobre las secciones con formulario el grupo se retira: un elemento fijo
+       acaba tapando campos o el botón de envío al centrar el formulario (medido
+       en 320, 375 y 390 px tanto en la calculadora de ahorro como en contacto).
+       Se mira la posición REAL de cada sección, igual que se hizo en RedCaliNet,
+       y no un IntersectionObserver: una sección más alta que la pantalla no
+       alcanza umbrales altos y la barra se quedaría visible tapando. */
+    const secciones = [$("#ahorro"), $("#contacto")].filter(Boolean);
+    const VISIBLE_MINIMO = 80;
+    const cabecera = $(".site-header");
+    const aplicarScroll = () => {
+      if (!secciones.length) return;
+      const desde = cabecera ? Math.max(0, Math.round(cabecera.getBoundingClientRect().bottom)) : 0;
+      const tapando = secciones.some((el) => {
+        const r = el.getBoundingClientRect();
+        return (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, desde)) > VISIBLE_MINIMO;
+      });
+      grupo.classList.toggle("acciones-comerciales--oculta", tapando);
+    };
+    aplicarScroll();
+    let pendiente = false;
+    window.addEventListener("scroll", () => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => { pendiente = false; aplicarScroll(); });
+    }, { passive: true });
+    window.addEventListener("resize", aplicarScroll, { passive: true });
+  }
+
   // ---------------- Arranque ----------------
   document.addEventListener("DOMContentLoaded", () => {
     initNav();
@@ -1129,6 +1252,8 @@
     initYear();
     initCarrusel();
     initVolverArriba();
+    initRevelado();
+    initAccionesComerciales();
     initPWA();
     programarCargaFirebase();
   });

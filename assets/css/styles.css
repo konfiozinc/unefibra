@@ -583,7 +583,7 @@ button { font: inherit; cursor: pointer; }
    tres se suben y ninguno queda debajo del aviso, que en móvil es alto.
    Colores de la paleta del proyecto (--navy / --cyan), no hex sueltos. */
 .back-to-top {
-  position: fixed; right: 18px; bottom: calc(160px + var(--alto-aviso, 0px)); z-index: 90;
+  position: fixed; right: 18px; bottom: calc(160px + var(--alto-aviso, 0px)); z-index: 105;
   width: 48px; height: 48px; border-radius: 50%; padding: 0;
   display: grid; place-items: center; cursor: pointer;
   background: var(--navy); color: var(--cyan);
@@ -605,6 +605,117 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 480px) {
   /* En móvil los flotantes llevan el mismo margen, así que basta con encogerlo. */
   .back-to-top { right: 18px; bottom: calc(152px + var(--alto-aviso, 0px)); width: 44px; height: 44px; }
+}
+
+/* ============================================================
+   KZ-UNEFIBRA-FASE1 · Reveal por scroll
+   ------------------------------------------------------------
+   La clase `.js` la pone un script del <head> ANTES de pintar. Sin esa clase
+   no se oculta nada: si el JavaScript falla, se bloquea o no llega, todo el
+   contenido sigue visible. Solo se animan `opacity` y `transform`, que no
+   reflowean: el reveal no puede introducir CLS.
+   NUNCA se aplica a #inicio (el hero contiene #modal-cobertura, que es
+   position:fixed y quedaría anclado a la sección si hubiera un transform).
+   ============================================================ */
+.js [data-revelar] {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.js [data-revelar].revelado {
+  opacity: 1;
+  transform: none;
+  transition: opacity .55s ease, transform .55s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-revelar] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================
+   KZ-UNEFIBRA-FASE1 · Grupo comercial flotante (dos acciones)
+   ------------------------------------------------------------
+   Escala de apilamiento resultante (de menor a mayor):
+     cabecera sticky .... 100
+     grupo comercial .... 105   ← aquí
+     aviso de cookies ... 110
+     chat del asesor .... 1000
+     modal .............. 1100
+   El grupo es lo único que se posiciona; el botón de WhatsApp pierde su
+   `position: fixed` y pasa a colocarlo el contenedor. Se sube solo con
+   `--alto-aviso`, igual que el resto de flotantes, y respeta las áreas
+   seguras del móvil con env().
+   ============================================================ */
+.acciones-comerciales {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(88px + var(--alto-aviso, 0px) + env(safe-area-inset-bottom, 0px));
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity .25s ease, transform .25s ease, visibility .25s;
+}
+/* El contenedor coloca al botón: deja de posicionarse por su cuenta. */
+.acciones-comerciales .whatsapp-float {
+  position: static;
+  right: auto;
+  bottom: auto;
+  flex: 0 0 auto;
+}
+.acciones-comerciales__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid rgba(0, 176, 240, 0.45);
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -8px rgba(8, 26, 58, 0.6);
+  transition: background .2s ease, color .2s ease, transform .15s ease, border-color .2s ease;
+}
+.acciones-comerciales__btn svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--cyan); }
+.acciones-comerciales__btn:hover { background: var(--cyan); color: var(--navy); border-color: var(--cyan); transform: translateY(-1px); }
+.acciones-comerciales__btn:hover svg { color: var(--navy); }
+.acciones-comerciales__btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+/* Con el panel del asesor ABIERTO el grupo y «volver arriba» se retiran:
+   el panel mide ~414px de alto y los taparía (medido en Fase 0). Al cerrarse
+   el chat vuelven solos. La clase la pone main.js observando al widget. */
+body.chat-abierto .acciones-comerciales,
+body.chat-abierto .back-to-top {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Sobre la sección de contacto el grupo se retira: allí está el formulario y un
+   elemento fijo acabaría tapando campos o el botón de envío al centrarlo (se
+   midió en 320, 375 y 390 px). Es la misma regla que se aplicó en RedCaliNet. */
+.acciones-comerciales--oculta {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Pantallas muy estrechas: la píldora se aprieta antes que desbordar. */
+@media (max-width: 359px) {
+  .acciones-comerciales { gap: 8px; right: calc(12px + env(safe-area-inset-right, 0px)); }
+  .acciones-comerciales__btn { padding: 0 12px; font-size: 0.82rem; gap: 6px; }
+  .acciones-comerciales__btn svg { width: 17px; height: 17px; }
 }
 
 /* ============================================================
@@ -644,7 +755,9 @@ button { font: inherit; cursor: pointer; }
    Modal — Verificador de cobertura
    ------------------------------------------------------------ */
 .modal-backdrop {
-  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  /* KZ-UNEFIBRA-FASE1 · 1100: el modal tiene que quedar POR ENCIMA del chat del
+     asesor (1000). Antes el chat estaba en 9999 y tapaba el modal. */
+  position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center;
   padding: 20px; background: rgba(4, 12, 28, 0.74);
 }
 .modal-backdrop[hidden] { display: none; }
@@ -775,7 +888,9 @@ body.modal-open { overflow: hidden; }
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 90;
+  /* KZ-UNEFIBRA-FASE1 · 110: por encima del grupo comercial (105) para que la
+     barra nunca tape el consentimiento, y por debajo del chat (1000). */
+  z-index: 110;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

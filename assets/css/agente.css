@@ -4,7 +4,10 @@
 .uf-agent { font-family: "Inter", system-ui, sans-serif; }
 
 .uf-agent__fab {
-  position: fixed; right: 18px; bottom: calc(18px + var(--alto-aviso, 0px)); z-index: 9999;
+  /* KZ-UNEFIBRA-FASE1 · Escala de apilamiento: 1000 queda por encima del grupo
+     comercial (105) y del aviso de cookies (110), y por debajo del modal (1100).
+     Antes era 9999 y tapaba el modal de cobertura. */
+  position: fixed; right: 18px; bottom: calc(18px + var(--alto-aviso, 0px)); z-index: 1000;
   width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer;
   background: linear-gradient(135deg, #0e6fff, #08a0ff); color: #fff; font-size: 26px;
   box-shadow: 0 8px 24px rgba(8, 26, 58, 0.35); transition: transform .2s ease, opacity .2s ease;
@@ -18,7 +21,9 @@
 .uf-agent__fab--hidden { opacity: 0; pointer-events: none; transform: scale(.6); }
 
 .uf-agent__chat {
-  position: fixed; right: 18px; bottom: 88px; z-index: 9999;
+  /* KZ-UNEFIBRA-FASE1 · 1000 (antes 9999, que tapaba el modal) y el `bottom`
+     sube con `--alto-aviso` para no montarse sobre el aviso de cookies. */
+  position: fixed; right: 18px; bottom: calc(88px + var(--alto-aviso, 0px)); z-index: 1000;
   width: min(360px, calc(100vw - 36px)); max-height: min(600px, calc(100vh - 120px));
   display: flex; flex-direction: column; overflow: hidden;
   background: #fff; border-radius: 16px; box-shadow: 0 16px 48px rgba(8, 26, 58, 0.3);

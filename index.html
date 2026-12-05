@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- KZ-UNEFIBRA-FASE1 · Marca que hay JavaScript ANTES de pintar: el Reveal
+       solo oculta contenido si esta clase está puesta, así que sin JS (o con el
+       JS bloqueado o caído) no se esconde nada. -->
+  <script>document.documentElement.classList.add('js');</script>
 
   <!-- ============ SEO ============ -->
   <title>Internet Fibra Óptica en Medellín | UneFibra SAS — Planes desde $50.000</title>
@@ -253,7 +257,7 @@
          (que no se publican). No se recortan: el encuadre lo hace el CSS con
          object-fit:cover, así que se puede reencuadrar sin reprocesar nada.
          Lógica del carrusel: main.js → initCarrusel. -->
-    <section class="section section--alt" id="equipo">
+    <section class="section section--alt" id="equipo" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Así trabajamos</span>
@@ -328,7 +332,7 @@
     </section>
 
     <!-- ============ BENEFICIOS ============ -->
-    <section class="section" id="beneficios">
+    <section class="section" id="beneficios" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Beneficios</span>
@@ -372,7 +376,7 @@
     </section>
 
     <!-- ============ INTERNET PARA... ============ -->
-    <section class="section" id="para-quien">
+    <section class="section" id="para-quien" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Internet para…</span>
@@ -408,7 +412,7 @@
     </section>
 
     <!-- ============ PLANES ============ -->
-    <section class="section section--alt" id="planes">
+    <section class="section section--alt" id="planes" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Planes</span>
@@ -597,7 +601,7 @@
          contra los precios publicados (config.js → planes es la fuente de verdad).
          Las opciones van también escritas aquí para que se vean sin JavaScript;
          main.js las repinta desde config.js. -->
-    <section class="section section--alt" id="ahorro">
+    <section class="section section--alt" id="ahorro" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Calculadora</span>
@@ -647,7 +651,7 @@
          · Solo se paga el convertidor, y solo si el TV no es Android/Google TV:
            ese equipo corre por cuenta del cliente. No se da precio: no está confirmado.
          · El nombre de la app no se publica (pendiente de confirmar con el cliente). -->
-    <section class="section section--alt" id="tv">
+    <section class="section section--alt" id="tv" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Valor agregado</span>
@@ -679,7 +683,7 @@
     </section>
 
     <!-- ============ COBERTURA ============ -->
-    <section class="section" id="cobertura">
+    <section class="section" id="cobertura" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Cobertura</span>
@@ -748,7 +752,7 @@
     </section>
 
     <!-- ============ POR QUÉ UneFibra ============ -->
-    <section class="section section--alt" id="por-que">
+    <section class="section section--alt" id="por-que" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Por qué UneFibra</span>
@@ -765,7 +769,7 @@
     </section>
 
     <!-- ============ CÓMO FUNCIONA ============ -->
-    <section class="section" id="como-funciona">
+    <section class="section" id="como-funciona" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Cómo funciona</span>
@@ -784,7 +788,7 @@
     <!-- ============ GARANTÍAS ============ -->
     <!-- NOTA: estas promesas las confirma la empresa. Si alguna cambia
          (por ejemplo el horario de soporte), edita el texto aquí. -->
-    <section class="section section--alt" id="garantias">
+    <section class="section section--alt" id="garantias" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Nuestras garantías</span>
@@ -842,7 +846,7 @@
          preferible no mostrar prueba social que mostrar una fabricada.
          Tampoco se declara `review` ni `aggregateRating` en el JSON-LD hasta
          tener reseñas verificables. -->
-    <section class="section" id="testimonios" hidden>
+    <section class="section" id="testimonios" hidden data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Opiniones</span>
@@ -870,7 +874,7 @@
     <!-- Las respuestas marcadas con TODO necesitan confirmación del cliente.
          Las ya redactadas se apoyan en la sección "Garantías" (permanencia,
          soporte e instalación), que la empresa confirmó. -->
-    <section class="section" id="faq">
+    <section class="section" id="faq" data-revelar>
       <div class="container">
         <div class="section__head">
           <span class="eyebrow">Preguntas frecuentes</span>
@@ -942,7 +946,7 @@
     </script>
 
     <!-- ============ CONTACTO / QUIERO INTERNET ============ -->
-    <section class="section section--alt" id="contacto">
+    <section class="section section--alt" id="contacto" data-revelar>
       <div class="container contact-grid">
         <div class="contact__intro">
           <span class="eyebrow">Quiero Internet</span>
@@ -1183,10 +1187,21 @@
     </div>
   </div>
 
-  <!-- WhatsApp flotante -->
-  <a class="whatsapp-float js-whatsapp" href="#contacto" aria-label="Contactar por WhatsApp" data-mensaje="Hola, me interesa el servicio de Internet por fibra óptica de UneFibra.">
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.5 15.3L2 22l4.9-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 1 1 4.1-1.1l-.3.2-2.9.8.8-2.8.2-.3A8 8 0 0 1 12 20Zm4.5-5.6c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.7.8-.8 1-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.3-.4.2-.4.6-1.3.1-.2 0-.4 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.5 1 2.6c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.2-.2-.2-.4-.4Z"/></svg>
-  </a>
+  <!-- KZ-UNEFIBRA-FASE1 · Grupo comercial flotante: UN contenedor con DOS acciones.
+       El botón de WhatsApp es el MISMO de siempre (no se duplica): deja de
+       posicionarse por su cuenta y lo coloca este contenedor, que es el único
+       que se posiciona; así no pueden pisarse entre ellos.
+       La píldora abre el verificador de cobertura que ya existe (reutiliza
+       initCoberturaModal): no se inventan zonas ni datos nuevos. -->
+  <div class="acciones-comerciales" id="accionesComerciales">
+    <button type="button" class="acciones-comerciales__btn js-abre-cobertura" aria-haspopup="dialog" aria-controls="modal-cobertura">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <span>Consultar cobertura</span>
+    </button>
+    <a class="whatsapp-float js-whatsapp" href="#contacto" aria-label="Contactar por WhatsApp" data-mensaje="Hola, me interesa el servicio de Internet por fibra óptica de UneFibra.">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.5 15.3L2 22l4.9-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 1 1 4.1-1.1l-.3.2-2.9.8.8-2.8.2-.3A8 8 0 0 1 12 20Zm4.5-5.6c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.7.8-.8 1-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.3-.4.2-.4.6-1.3.1-.2 0-.4 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.5 1 2.6c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.2-.2-.2-.4-.4Z"/></svg>
+    </a>
+  </div>
 
   <!-- Volver arriba: aparece solo al bajar (ver main.js → initVolverArriba).
        Va ARRIBA del botón de WhatsApp para que los tres flotantes no choquen. -->
