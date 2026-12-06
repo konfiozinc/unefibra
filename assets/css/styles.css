@@ -603,8 +603,12 @@ button { font: inherit; cursor: pointer; }
 .back-to-top svg { width: 22px; height: 22px; }
 
 @media (max-width: 480px) {
-  /* En móvil los flotantes llevan el mismo margen, así que basta con encogerlo. */
-  .back-to-top { right: 18px; bottom: calc(152px + var(--alto-aviso, 0px)); width: 44px; height: 44px; }
+  /* KZ-UNEFIBRA-UI-003 · El `bottom` sube de 152 a 160 px. Con 152 el hueco sobre
+     la barra comercial era de 8 px y el botón entra deslizándose 10 px desde
+     abajo (`translateY` de su transición): durante ese deslizamiento su caja
+     tocaba la barra, medido como 1 px de solape a 320 y 390. Con 160 el hueco es
+     de 16 px y el deslizamiento ya no la alcanza. */
+  .back-to-top { right: 18px; bottom: calc(160px + var(--alto-aviso, 0px)); width: 44px; height: 44px; }
 }
 
 /* ============================================================
@@ -701,14 +705,31 @@ body.chat-abierto .back-to-top {
   transform: translateY(8px);
 }
 
-/* Sobre la sección de contacto el grupo se retira: allí está el formulario y un
-   elemento fijo acabaría tapando campos o el botón de envío al centrarlo (se
-   midió en 320, 375 y 390 px). Es la misma regla que se aplicó en RedCaliNet. */
-.acciones-comerciales--oculta {
+/* KZ-UNEFIBRA-UI-002 · Ocultado por competencia, compartido por la barra
+   comercial y «volver arriba». Se aplica cuando el flotante se solaparía con un
+   CTA, una tarjeta o un formulario, y se retira en cuanto hay espacio libre.
+   La clase la pone main.js. Ojo con el orden: `.back-to-top.visible` (arriba)
+   tiene la misma especificidad, así que esta regla debe ir DESPUÉS para ganar.
+   KZ-UNEFIBRA-UI-003 · Aquí NO se toca `transform`: si el estado oculto desplaza
+   o escala la caja, la coordinación mide una caja distinta de la que aparecerá y
+   la decisión oscila (se midió: 1 cruce con «volver arriba» a 390 px, porque el
+   `translateY(8px)` metía la barra oculta dentro de su caja). Solo se apaga. */
+.acciones-comerciales.flotante-fuera,
+.back-to-top.flotante-fuera {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(8px);
+}
+
+/* KZ-UNEFIBRA-UI-003 · El lanzador del chat entra en la misma coordinación: se
+   retira cuando su caja cruzaría un campo de formulario. Se declara aquí, en la
+   hoja del sitio, y no en agente.css: así el widget no se toca ni cambia su
+   funcionamiento. Tampoco escala: la caja debe medir lo mismo esté encendido o
+   apagado. */
+.uf-agent__fab.flotante-fuera {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Pantallas muy estrechas: la píldora se aprieta antes que desbordar. */
@@ -896,7 +917,9 @@ body.modal-open { overflow: hidden; }
   align-items: center;
   justify-content: center;
   gap: 12px 18px;
-  padding: 14px 20px;
+  /* KZ-UNEFIBRA-UI-002 · áreas seguras: en un móvil con indicador de inicio el
+     aviso se apoyaba sobre la zona gestual y los botones quedaban incómodos. */
+  padding: 14px max(20px, env(safe-area-inset-left)) calc(14px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-right));
   background: var(--navy);
   color: #fff;
   box-shadow: 0 -6px 26px rgba(8, 26, 58, .30);
@@ -906,11 +929,92 @@ body.modal-open { overflow: hidden; }
 .cookies__acciones { display: flex; gap: 10px; }
 .cookies .btn--ghost { color: #fff; border-color: rgba(255, 255, 255, .45); }
 .cookies .btn { white-space: nowrap; }
+/* KZ-UNEFIBRA-UI-002 · Reserva al final del documento el alto del aviso: así el
+   último contenido del pie se puede subir por encima y nada queda atrapado
+   debajo. La clase la pone main.js mientras el aviso está visible, y se retira
+   al aceptar o rechazar.
+   KZ-UNEFIBRA-UI-003 · La reserva lleva 12 px de más: con el alto exacto el
+   último enlace del pie quedaba justo en el borde y su ventana libre medía 0 px
+   (medido a 320 y 375). Con el margen, el pie se separa del aviso. */
+body.con-aviso { padding-bottom: calc(var(--alto-aviso, 0px) + 12px); }
+
+/* ============================================================
+   KZ-UNEFIBRA-UI-004 · El aviso de cookies deja de ser una capa fija
+   ------------------------------------------------------------
+   MEDIDO ANTES (barrido de todo el documento, paso de 24 px): superpuesto, el
+   aviso llegaba a cubrir el botón «Solicitar información» en 8 de 29 posiciones
+   a 320 px y en 6 de 31 a 1366 px, además del texto de autorización de datos
+   (10/31 a 320) y del enlace de Política de Privacidad del formulario (6/27).
+   No era un problema de móvil: ocurría en los cinco anchos probados.
+
+   Se resuelve como pide la orden: el aviso pasa al FLUJO NORMAL del documento,
+   al final del contenido. Al ocupar espacio real no puede cubrir nada, en
+   ningún ancho y en ninguna posición de desplazamiento. No es un ajuste de
+   coordenadas: es dejar de superponer.
+
+   Las dos consecuencias hay que decirlas:
+   1. `--alto-aviso` se anula: mientras el aviso era una capa había que despejar
+      su alto subiendo los flotantes. Ya no hay capa, así que los flotantes
+      vuelven a su sitio (main.js sigue poniendo la variable; aquí se anula).
+   2. El aviso es ahora el último bloque, y los flotantes son fijos: al llegar al
+      final de la página podrían quedarían encima de sus botones. Por eso el
+      cuerpo reserva `--despeje-flotantes` DESPUÉS del aviso, lo que deja los
+      botones por encima del punto más alto de los flotantes (160 + 48 = 208 px).
+   ============================================================ */
+:root { --despeje-flotantes: 216px; }
+:root { --alto-aviso: 0px !important; }
+
+.cookies {
+  /* `relative`, no `static`: mantiene el elemento en el flujo normal del
+     documento (reserva su espacio real, que es el objetivo de la corrección)
+     pero le permite apilarse. Con `static` el z-index no haría nada y los
+     flotantes —que son `fixed` con z-index 1000— recibirían el toque en lugar de
+     los botones del aviso al llegar al final de la página. Queda por encima de
+     los flotantes (1000) y por debajo del modal (1100).
+     `inset: auto` anula el `left/right/bottom: 0` de la regla base, que en un
+     elemento posicionado serían desplazamientos. */
+  position: relative;
+  inset: auto;
+  z-index: 1001;
+  box-shadow: none;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+}
+
+body.con-aviso { padding-bottom: var(--despeje-flotantes); }
 @media (max-width: 640px) {
-  .cookies { padding: 12px 14px; }
-  .cookies p { font-size: .84rem; }
-  .cookies__acciones { width: 100%; }
-  .cookies__acciones .btn { flex: 1; }
+  /* KZ-UNEFIBRA-UI-003 · Ajuste final tras la revisión humana de las capturas.
+     El reparto en dos columnas dejaba el texto en una franja de 189 px y seis
+     líneas, con los dos botones centrados al lado: se leía mal y daba la
+     impresión de que los botones se montaban sobre el texto legal. Ahora se
+     APILA: el párrafo ocupa el ancho completo (menos líneas y más legibles) y
+     los botones van en una fila debajo, a partes iguales.
+     Se consigue con `flex: 1 0 100%` en los dos hijos, aprovechando el
+     `flex-wrap: wrap` de la regla base: una fila por hijo, sin grid.
+     El texto legal no se toca (ni una palabra). */
+  .cookies {
+    padding: 8px max(12px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-right));
+    row-gap: 6px;
+    column-gap: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    text-align: left;
+  }
+  .cookies p {
+    width: 100%;
+    flex: 1 0 100%;
+    max-width: none;
+    font-size: .78rem;
+    /* Interlineado 1,25: apilado el aviso sube de 117 a ~128 px, y lo que se
+       gana aquí es margen para que el CTA principal de la portada no quede al
+       filo (a 320 px se quedaba a 14 px del borde del aviso). */
+    line-height: 1.25;
+  }
+  .cookies__acciones {
+    width: 100%;
+    flex: 1 0 100%;
+    gap: 8px;
+  }
+  .cookies__acciones .btn { flex: 1 1 0; min-height: 44px; }
 }
 
 /* ---------------- Carrusel "Así trabajamos" ---------------- */

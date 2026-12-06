@@ -692,11 +692,15 @@
     // Mientras el aviso está visible, los botones flotantes se suben lo que él
     // mida (variable CSS --alto-aviso): en móvil el aviso es alto y, sin esto,
     // tapaba el botón de WhatsApp y el de volver arriba.
+    // KZ-UNEFIBRA-UI-002 · además se reserva su alto al final del documento
+    // (`body.con-aviso`), para que el último contenido se pueda subir por encima
+    // y nada quede atrapado debajo del aviso.
     const ajustarHueco = () => {
       if (!aviso.isConnected) return;
       const alto = Math.round(aviso.getBoundingClientRect().height);
       document.documentElement.style.setProperty("--alto-aviso", alto + "px");
     };
+    document.body.classList.add("con-aviso");
     window.requestAnimationFrame(ajustarHueco);
     window.addEventListener("resize", ajustarHueco, { passive: true });
 
@@ -706,6 +710,7 @@
       const decision = b.getAttribute("data-cookies");
       guardarDecisionCookies(decision);
       aviso.remove();
+      document.body.classList.remove("con-aviso");
       document.documentElement.style.setProperty("--alto-aviso", "0px");
       window.removeEventListener("resize", ajustarHueco);
       if (decision === "si") cargarMedicion();
@@ -1206,32 +1211,145 @@
       espera.observe(document.body, { childList: true, subtree: true });
     }
 
-    /* Sobre las secciones con formulario el grupo se retira: un elemento fijo
-       acaba tapando campos o el botón de envío al centrar el formulario (medido
-       en 320, 375 y 390 px tanto en la calculadora de ahorro como en contacto).
-       Se mira la posición REAL de cada sección, igual que se hizo en RedCaliNet,
-       y no un IntersectionObserver: una sección más alta que la pantalla no
-       alcanza umbrales altos y la barra se quedaría visible tapando. */
-    const secciones = [$("#ahorro"), $("#contacto")].filter(Boolean);
-    const VISIBLE_MINIMO = 80;
-    const cabecera = $(".site-header");
-    const aplicarScroll = () => {
-      if (!secciones.length) return;
-      const desde = cabecera ? Math.max(0, Math.round(cabecera.getBoundingClientRect().bottom)) : 0;
-      const tapando = secciones.some((el) => {
-        const r = el.getBoundingClientRect();
-        return (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, desde)) > VISIBLE_MINIMO;
-      });
-      grupo.classList.toggle("acciones-comerciales--oculta", tapando);
+    /* KZ-UNEFIBRA-UI-003 · Coordinación geométrica de los cuatro flotantes.
+       ------------------------------------------------------------
+       La regla de UI-002 retiraba los flotantes según una LISTA DE SECCIONES, y
+       al medirla con el instrumento corregido resultó insuficiente: dentro de una
+       sección «permitida» la barra seguía cruzando las tarjetas de beneficios
+       (48 posiciones en 320 px) y las de planes (11), «volver arriba» cruzaba 12
+       controles, y el lanzador del chat tapaba campos de formulario
+       (input#f-nombre, input#f-telefono, select#plan-interes, select#ahorro-plan,
+       input#ahorro-pago…). Una lista de secciones no puede saber dónde está el
+       hueco DENTRO de la sección.
+       Ahora la decisión es geométrica: cada flotante se retira si su caja se
+       cruzaría con contenido real, sin importar en qué sección esté.
+         · barra y «volver arriba» → no cruzan nada que se lea o se pulse
+           (enlaces, botones, campos, tarjetas, títulos). El pie entra por la
+           misma regla: sus enlaces son `a[href]` como cualquier otro.
+         · lanzador del chat → no cruza campos de formulario, que es lo que se
+           pidió; sigue disponible en el resto del sitio para no perder el canal.
+       Histéresis de ±6 px: al tocar se oculta, y solo reaparece cuando hay un
+       hueco holgado. Sin ella el flotante parpadearía al rozar un borde. */
+    const PROPIOS = "#accionesComerciales, #btn-back-to-top, .uf-agent, .cookies";
+    /* KZ-UNEFIBRA · `.signal-card` es el gráfico de velocidad de 300 Mbps del
+       hero. Medido en móvil: la barra comercial lo cubría en 14 posiciones de 37
+       (320 px), «volver arriba» en 3 y el lanzador del chat en 3. Es contenido
+       con valor informativo, así que entra en las dos listas: los tres flotantes
+       se retiran al pasar sobre él. */
+    const SEL_CONTENIDO = "a[href], button, input, select, textarea, .plan-card, .feature, .guarantee, .signal-card, h1, h2, h3";
+    const SEL_CAMPOS = "form input, form select, form textarea, form button, form a[href], .signal-card";
+    const VOLVER = $("#btn-back-to-top");
+    const COLA = 6;          // histéresis, en píxeles
+
+    const recoger = (sel) => {
+      const salida = [];
+      for (const el of document.querySelectorAll(sel)) if (!el.closest(PROPIOS)) salida.push(el);
+      return salida;
     };
+    let contenido = recoger(SEL_CONTENIDO);
+    let campos = new Set(recoger(SEL_CAMPOS));
+
+    /* La caja del flotante es la misma esté encendido o apagado, porque
+       `.flotante-fuera` solo cambia opacidad y visibilidad (no desplaza ni
+       escala). Eso es lo que permite decidir sobre la posición real en la que
+       aparecería. La histéresis es de un solo lado: a la vista se retira al
+       primer roce (margen 0) y retirado solo vuelve cuando hay un hueco de COLA
+       píxeles. Si el margen encogiera la caja del estado oculto, el flotante
+       aparecería con el borde dentro, se retiraría al fotograma siguiente y
+       oscilaría. */
+    const cajaConCola = (el) => {
+      const r = el.getBoundingClientRect();
+      const m = el.classList.contains("flotante-fuera") ? COLA : 0;
+      return { top: r.top - m, bottom: r.bottom + m, left: r.left - m, right: r.right + m };
+    };
+
+    const aplicarScroll = () => {
+      const fab = $(".uf-agent__fab");
+      const rg = cajaConCola(grupo);
+      /* «Volver arriba» se evalúa SIEMPRE, no solo cuando ya lleva `.visible`:
+         su clase la pone otro manejador de scroll y puede llegar después de esta
+         pasada, con lo que el botón aparecía encima del contenido hasta el
+         siguiente desplazamiento (medido: 9 posiciones sobre el gráfico de
+         300 Mbps a 390 px). Con `.flotante-fuera` ya puesto, cuando `.visible`
+         llegue el botón nace retirado. */
+      const rv = VOLVER ? cajaConCola(VOLVER) : null;
+      const rf = fab ? cajaConCola(fab) : null;
+
+      let chocaG = false, chocaV = false, chocaF = false;
+      for (const el of contenido) {
+        const b = el.getBoundingClientRect();
+        if (b.width < 2 || b.height < 2) continue;
+        const cruza = (r) => r && !(b.bottom <= r.top || b.top >= r.bottom || b.right <= r.left || b.left >= r.right);
+        if (!chocaG && cruza(rg)) chocaG = true;
+        if (!chocaV && cruza(rv)) chocaV = true;
+        if (!chocaF && rf && campos.has(el) && cruza(rf)) chocaF = true;
+        if (chocaG && (!rv || chocaV) && (!rf || chocaF)) break;
+      }
+
+      grupo.classList.toggle("flotante-fuera", chocaG);
+      if (VOLVER && rv) VOLVER.classList.toggle("flotante-fuera", chocaV);
+      if (fab) fab.classList.toggle("flotante-fuera", chocaF);
+    };
+
     aplicarScroll();
     let pendiente = false;
+    const asentadores = [];
     window.addEventListener("scroll", () => {
       if (pendiente) return;
       pendiente = true;
       requestAnimationFrame(() => { pendiente = false; aplicarScroll(); });
+      /* Pasadas de asentamiento: hay recorridos en los que el contenido termina
+         de colocarse DESPUÉS del último evento medido — los desplazamientos
+         suaves acaban de encajar y, sobre todo, el reveal mueve cada sección
+         18 px durante 0,55 s. Una sola comprobación a los 180 ms no alcanza a
+         ver el final de esa transición; con tres cubre toda la ventana.
+         Medido sin esto: el formulario de ahorro quedaba bajo el grupo a 390,
+         768, 1366 y 1920 px, y el CTA «Preguntar por mi TV» 4 px debajo. */
+      for (const id of asentadores) window.clearTimeout(id);
+      asentadores.length = 0;
+      for (const retraso of [180, 420, 700]) asentadores.push(window.setTimeout(refrescar, retraso));
     }, { passive: true });
-    window.addEventListener("resize", aplicarScroll, { passive: true });
+
+    /* Las listas caducan: se inyectan categorías, el carrusel cambia y el propio
+       widget del chat aparece después. Sin rehacerlas, la coordinación mediría
+       sobre nodos que ya no están en el documento. */
+    const refrescar = () => {
+      contenido = recoger(SEL_CONTENIDO);
+      campos = new Set(recoger(SEL_CAMPOS));
+      aplicarScroll();
+    };
+    window.addEventListener("resize", refrescar, { passive: true });
+    if ("MutationObserver" in window) {
+      let t = 0;
+      new MutationObserver(() => {
+        window.clearTimeout(t);
+        t = window.setTimeout(refrescar, 350);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+
+    /* El contenido también se recoloca sin que nadie haga scroll: al cargar las
+       fuentes, al entrar una imagen o al cambiar la altura del cuerpo. En esas
+       recolocaciones un título puede meterse bajo el flotante y, sin volver a
+       decidir, se quedaría ahí hasta el siguiente desplazamiento (medido: 1
+       posición de 708 a 320 px). */
+    window.addEventListener("load", refrescar, { once: true });
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(refrescar).catch(() => {});
+    }
+    if ("ResizeObserver" in window) {
+      try {
+        new ResizeObserver(refrescar).observe(document.body);
+      } catch (e) { /* el navegador no lo soporta: queda el scroll como red */ }
+    }
+    /* El reveal desplaza cada sección 18 px durante 0,55 s, que es más de lo que
+       dura la pasada de asentamiento: mientras la sección se coloca, el flotante
+       puede decidir sobre posiciones intermedias y quedarse encima del contenido
+       ya colocado (medido: 4 px sobre el CTA «Preguntar por mi TV»). Al terminar
+       la transición se vuelve a decidir. */
+    document.addEventListener("transitionend", (e) => {
+      const t = e.target;
+      if (t && t.matches && t.matches("[data-revelar]") && e.propertyName === "transform") refrescar();
+    }, true);
   }
 
   // ---------------- Arranque ----------------
