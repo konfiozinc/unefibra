@@ -52,7 +52,7 @@ jobs:
         run: |
           set -e
           mkdir -p _sitio
-          cp index.html politica-de-privacidad.html terminos-y-condiciones.html manifest.json sw.js robots.txt sitemap.xml _sitio/
+          cp index.html politica-de-privacidad.html terminos-y-condiciones.html manifest.json sw.js robots.txt sitemap.xml favicon.svg _sitio/
           cp -r assets admin blog _sitio/
 
       # Push/manual: publicar el panel sin regenerar ni cambiar el blog público.
